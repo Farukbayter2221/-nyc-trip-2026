@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#111827">
+<title>NYC Trip 2026</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--bg:#111827;--card:#fff;--text:#111827;--muted:#64748b}
+*{box-sizing:border-box} body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f3f4f6;color:var(--text)}
+header{background:var(--bg);color:white;padding:calc(12px + env(safe-area-inset-top)) 16px 14px;position:sticky;top:0;z-index:1000}
+h1{font-size:20px;margin:0 0 10px}.subtitle{font-size:12px;opacity:.75}
+.controls{display:flex;gap:7px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}.controls::-webkit-scrollbar{display:none}
+button{border:0;border-radius:999px;padding:9px 12px;background:#374151;color:white;font-weight:600;white-space:nowrap}
+button.active{background:white;color:#111827}.day-wed{border-left:4px solid #2563eb}.day-thu{border-left:4px solid #16a34a}.day-fri{border-left:4px solid #f97316}.day-sat{border-left:4px solid #9333ea}
+#map{height:55vh;min-height:390px}.panel{padding:12px}.card{background:white;border-radius:16px;padding:14px;margin-bottom:10px;box-shadow:0 2px 8px #00000012}
+.card h2{font-size:16px;margin:0 0 5px}.card p{font-size:13px;margin:4px 0;color:#475569}.nav{display:inline-block;margin-top:8px;text-decoration:none;background:#111827;color:white;padding:8px 11px;border-radius:10px;font-size:12px;font-weight:700}
+.legend{font-size:12px;color:#64748b;padding:8px 14px;background:white}
+.leaflet-popup-content{font-size:13px}.leaflet-control-attribution{font-size:8px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🗽 NYC · Itinerario 2–6 septiembre 2026</h1>
+  <div class="subtitle">Mapa optimizado · aeropuertos omitidos</div>
+  <div class="controls">
+    <button class="active" data-day="all">Todos</button>
+    <button data-day="wed">🟦 Mié 2</button>
+    <button data-day="thu">🟩 Jue 3</button>
+    <button data-day="fri">🟧 Vie 4</button>
+    <button data-day="sat">🟪 Sáb 5</button>
+  </div>
+</header>
+<div id="map"></div>
+<div class="legend">Toca un punto para ver actividad, transporte y navegación.</div>
+<div class="panel" id="cards"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const places={
+hotel:[40.7527,-73.9934],hudson:[40.7530,-74.0024],high:[40.7422,-74.0060],chelsea:[40.7420,-74.0061],sicily:[40.7604,-73.9897],
+amnh:[40.7813,-73.9737],pecora:[40.7809,-73.9782],nike:[40.7597,-73.9772],rock:[40.7587,-73.9787],bryant:[40.7536,-73.9832],grand:[40.7527,-73.9772],times:[40.7580,-73.9855],peak:[40.7532,-74.0019],
+golden:[40.7148,-73.9920],ice:[40.7152,-73.9970],katz:[40.7223,-73.9875],dumbo:[40.7033,-73.9885],mets:[40.7546,-73.8456],ashe:[40.7508,-73.8470],
+summit:[40.7532,-73.9772],beth:[40.7740,-73.9705],boat:[40.7736,-73.9683],bow:[40.7754,-73.9717],strawberry:[40.7755,-73.9768],keens:[40.7502,-73.9878],modern:[40.7614,-73.9776],bernardin:[40.7616,-73.9817],lartusi:[40.7387,-74.0032],toloache:[40.7620,-73.9855]
+};
+const names={hotel:"Hotel New Yorker",hudson:"Hudson Yards / Vessel",high:"High Line",chelsea:"Chelsea Market",sicily:"Sicily Osteria",amnh:"American Museum of Natural History",pecora:"La Pecora Bianca UWS",nike:"Nike House of Innovation",rock:"Rockefeller Center",bryant:"Bryant Park",grand:"Grand Central Terminal",times:"Times Square",peak:"Peak with Priceless",golden:"Golden Diner",ice:"Chinatown Ice Cream Factory",katz:"Katz's Deli",dumbo:"DUMBO / Washington St",mets:"Mets–Willets Point",ashe:"Arthur Ashe Stadium",summit:"SUMMIT One Vanderbilt",beth:"Bethesda Terrace",boat:"Central Park Boathouse",bow:"Bow Bridge",strawberry:"Strawberry Fields",keens:"Keens Steakhouse",modern:"The Modern",bernardin:"Le Bernardin",lartusi:"L'Artusi",toloache:"Toloache"};
+const info={
+hotel:["Base del viaje","A pie / según el tramo",""],
+hudson:["The Vessel + Hudson Yards","A pie desde el hotel (~8–12 min)",""],
+high:["High Line hacia Chelsea","A pie",""],
+chelsea:["Chelsea Market","A pie por High Line",""],
+sicily:["Cena italiana / siciliana","A pie / subway",""],
+amnh:["10:00–12:30 · Museo","Subway B/C",""],
+pecora:["12:30 · Almuerzo italiano","A pie desde AMNH (~8–10 min)",""],
+nike:["14:15 · Nike NYC","Subway + caminata (~20–25 min)",""],
+rock:["15:30 · Rockefeller Center","A pie",""],
+bryant:["16:15 · Bryant Park","A pie",""],
+grand:["17:00 · Grand Central","A pie",""],
+times:["17:45 · Times Square","A pie",""],
+peak:["19:45 · Cena + vistas + posible Edge","Subway 7 + caminata",""],
+golden:["08:45 · Desayuno — honey butter pancakes","Subway",""],
+ice:["09:50 · Snack","A pie",""],
+katz:["11:30 · Pastrami","A pie",""],
+dumbo:["13:00 · Fotos + Brooklyn Bridge Park","Subway F + caminata",""],
+mets:["18:15 · Llegada al US Open","Subway 7",""],
+ashe:["19:00 · US Open — sesión nocturna","A pie desde Mets–Willets Point",""],
+summit:["09:00 · SUMMIT","A pie / subway",""],
+beth:["10:45 · Bethesda Terrace","A pie",""],
+boat:["12:15 · Almuerzo","A pie",""],
+bow:["13:30 · Fotos + paseo","A pie",""],
+strawberry:["14:15 · Strawberry Fields","A pie",""]
+};
+const days={
+wed:{label:"Miércoles 2",color:"#2563eb",route:["hotel","hudson","high","chelsea","sicily","hotel"]},
+thu:{label:"Jueves 3",color:"#16a34a",route:["hotel","amnh","pecora","nike","rock","bryant","grand","times","peak"]},
+fri:{label:"Viernes 4",color:"#f97316",route:["hotel","golden","ice","katz","dumbo","hotel","times","mets","ashe"]},
+sat:{label:"Sábado 5",color:"#9333ea",route:["hotel","summit","beth","boat","bow","strawberry","hotel"]}
+};
+const map=L.map('map',{zoomControl:true}).setView([40.75,-73.985],12);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
+const layers={}, allMarkers=[];
+Object.entries(days).forEach(([key,d])=>{
+ const layer=L.layerGroup(); layers[key]=layer;
+ const latlngs=[];
+ d.route.forEach((id,i)=>{
+   const ll=places[id];latlngs.push(ll);
+   const marker=L.circleMarker(ll,{radius:8,fillColor:d.color,color:'#fff',weight:2,fillOpacity:.95});
+   const [desc,mode]=info[id]||["",""];
+   const nav='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(ll[0]+','+ll[1]);
+   marker.bindPopup('<b>'+d.label+' · '+(i+1)+'. '+names[id]+'</b><br>'+desc+'<br><small>🚇 '+mode+'</small><br><a target="_blank" href="'+nav+'">📍 Navegar con Google Maps</a>');
+   marker.addTo(layer);allMarkers.push(marker);
+ });
+ L.polyline(latlngs,{color:d.color,weight:5,opacity:.78}).addTo(layer);
+ layer.addTo(map);
+});
+const restaurantLayer=L.layerGroup();
+[["peak","🍴 Peak — cena especial"],["keens","🥩 Keens — steakhouse"],["modern","⭐ The Modern — fine dining"],["bernardin","🐟 Le Bernardin — francés/seafood"],["lartusi","🍝 L'Artusi — italiano"],["toloache","🌮 Toloache — mexicano"]].forEach(([id,label])=>{
+ const ll=places[id];L.marker(ll).bindPopup('<b>'+label+'</b><br><a target="_blank" href="https://www.google.com/maps/dir/?api=1&destination='+ll.join(',')+'">📍 Navegar</a>').addTo(restaurantLayer);
+});
+restaurantLayer.addTo(map);
+
+function renderCards(dayKey){
+ const box=document.getElementById('cards');box.innerHTML='';
+ const list=dayKey==='all'?Object.keys(days):[dayKey];
+ list.forEach(k=>{
+   const d=days[k];const card=document.createElement('div');card.className='card day-'+k;
+   card.innerHTML='<h2>'+d.label+'</h2><p>'+d.route.map((id,i)=>(i+1)+'. '+names[id]).join(' → ')+'</p>';
+   box.appendChild(card);
+ });
+}
+function setDay(k){
+ document.querySelectorAll('button[data-day]').forEach(b=>b.classList.toggle('active',b.dataset.day===k));
+ Object.entries(layers).forEach(([key,layer])=>{if(k==='all'||k===key){layer.addTo(map)}else{map.removeLayer(layer)}});
+ if(k==='all'||k==='restaurants'){restaurantLayer.addTo(map)}else{restaurantLayer.addTo(map)}
+ renderCards(k);
+}
+document.querySelectorAll('button[data-day]').forEach(b=>b.addEventListener('click',()=>setDay(b.dataset.day)));
+renderCards('all');
+</script>
+</body>
+</html>
